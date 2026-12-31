@@ -1,0 +1,5 @@
+# Build output
+/target
+
+# The finished program, copied here for use
+/SnowDesktop.exe
