@@ -4,7 +4,7 @@ Snow over your whole screen. It piles up on the taskbar and on your windows, and
 
 One small program for Windows 11, written in Rust with plain Win32. It needs no admin rights, never uses the internet and collects nothing.
 
-There is no ready-made download yet, so [build it](#building-it) first. Then start `SnowDesktop.exe`. There is nothing to install.
+[Download `SnowDesktop.exe`](https://github.com/arihanj/snow-desktop/releases/latest/download/SnowDesktop.exe) and start it. There is nothing to install. The file is not signed, so Windows may warn you the first time. If you would rather not trust a download, you can [build it yourself](#building-it).
 
 ## Playing
 
@@ -83,3 +83,7 @@ The result is `target\release\SnowDesktop.exe`. Copy it wherever you like. If it
 `cargo test` with the same `+` part checks how the snow behaves.
 
 The scripts in `tools` measure memory and CPU and test the app on the real screen. The tests move the mouse and open their own windows, so leave the PC alone while they run.
+
+## License
+
+[MIT](LICENSE)
