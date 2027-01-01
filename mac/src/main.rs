@@ -11,7 +11,7 @@ mod sim;
 
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObjectProtocol, ProtocolObject};
-use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
+use objc2::{AnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::*;
 use objc2_core_foundation::CFData;
 use objc2_core_graphics::*;
@@ -73,7 +73,7 @@ impl App {
     fn present(&self, w: usize, h: usize) {
         let bytes = unsafe { std::slice::from_raw_parts(self.px.as_ptr().cast::<u8>(), self.px.len() * 4) };
         let data = CFData::from_bytes(bytes);
-        let info = CGBitmapInfo(CGImageAlphaInfo::PremultipliedFirst.0 | CGBitmapInfo::ByteOrder32Little.0);
+        let info = CGBitmapInfo(CGImageAlphaInfo::PremultipliedFirst.0 | CGImageByteOrderInfo::Order32Little.0);
         let image = unsafe {
             CGImage::new(
                 w,
