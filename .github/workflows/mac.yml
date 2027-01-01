@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: macos-15-intel # the queue for Apple chips is often full; this builds for both
     timeout-minutes: 20
     defaults:
       run:
