@@ -1,0 +1,52 @@
+name: Mac build
+on:
+  push:
+    branches: [mac]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: mac
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test the snow
+        run: cargo test
+      - name: Build for Apple and Intel chips
+        run: |
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          cargo build --release --target aarch64-apple-darwin --target x86_64-apple-darwin
+      - name: Make the app and the zip
+        run: |
+          APP="Snow Desktop.app"
+          mkdir -p "$APP/Contents/MacOS"
+          cp Info.plist "$APP/Contents/"
+          lipo -create -output "$APP/Contents/MacOS/SnowDesktop" target/{aarch64,x86_64}-apple-darwin/release/SnowDesktop
+          codesign --force --sign - "$APP"
+          codesign --verify --strict --verbose "$APP"
+          lipo -archs "$APP/Contents/MacOS/SnowDesktop"
+          ditto -c -k --keepParent "$APP" SnowDesktop-mac.zip
+      - name: Start it, measure it, take a picture
+        run: |
+          open "Snow Desktop.app"
+          sleep 20
+          P=$(pgrep -x SnowDesktop)
+          A=$(ps -o time= -p $P); sleep 30; B=$(ps -o time= -p $P)
+          echo "CPU time $A then $B after 30 s"
+          ps -o rss=,%cpu= -p $P
+          footprint $P | head -5 || true
+          screencapture -x screen.png || true
+          kill $P
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SnowDesktop-mac
+          path: |
+            mac/SnowDesktop-mac.zip
+            mac/screen.png

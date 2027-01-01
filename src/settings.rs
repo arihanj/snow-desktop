@@ -58,6 +58,9 @@ impl Settings {
 }
 
 fn folder() -> Option<PathBuf> {
+    if cfg!(target_os = "macos") {
+        return Some(PathBuf::from(env::var_os("HOME")?).join("Library/Application Support/SnowDesktop"));
+    }
     Some(PathBuf::from(env::var_os("APPDATA")?).join("SnowDesktop"))
 }
 

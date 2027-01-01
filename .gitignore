@@ -3,3 +3,8 @@
 
 # The finished program, copied here for use
 /SnowDesktop.exe
+
+# Mac build
+/mac/target
+/mac/*.app
+*.zip
