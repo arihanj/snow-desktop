@@ -13,9 +13,8 @@ use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObjectProtocol, ProtocolObject};
 use objc2::{AnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::*;
-use objc2_core_foundation::CFData;
-use objc2_core_graphics::*;
 use objc2_foundation::*;
+use objc2_io_surface::*;
 use objc2_quartz_core::{CALayer, CATransaction};
 use settings::{Amount, Settings};
 use sim::{Area, Snow, Solid, Surface};
@@ -38,6 +37,7 @@ struct App {
     snow: Snow,
     /// shortcut: one pixel per point, so slightly soft on Retina. Four times the memory would make it sharp.
     px: Vec<u32>,
+    surfaces: [Option<Retained<IOSurface>>; 2],
     screen: NSRect,
     paused: bool,
     last: Instant,
@@ -70,30 +70,21 @@ impl App {
         }
     }
 
-    fn present(&self, w: usize, h: usize) {
-        let bytes = unsafe { std::slice::from_raw_parts(self.px.as_ptr().cast::<u8>(), self.px.len() * 4) };
-        let data = CFData::from_bytes(bytes);
-        let info = CGBitmapInfo(CGImageAlphaInfo::PremultipliedFirst.0 | CGImageByteOrderInfo::Order32Little.0);
-        let image = unsafe {
-            CGImage::new(
-                w,
-                h,
-                8,
-                32,
-                4 * w,
-                CGColorSpace::new_device_rgb().as_deref(),
-                info,
-                CGDataProvider::with_cf_data(Some(&data)).as_deref(),
-                std::ptr::null(),
-                false,
-                CGColorRenderingIntent::RenderingIntentDefault,
-            )
-        };
-        let Some(image) = image else { return };
-        let contents: &AnyObject = (*image).as_ref();
+    fn present(&mut self, w: usize, h: usize) {
+        // Two in turn: macOS shows one while the next is filled, and only notices a change of the object.
+        self.surfaces.swap(0, 1);
+        let Some(surface) = &self.surfaces[0] else { return };
+        unsafe {
+            surface.lockWithOptions_seed(IOSurfaceLockOptions(0), std::ptr::null_mut());
+            let (to, row) = (surface.baseAddress().as_ptr().cast::<u8>(), surface.bytesPerRow() as usize);
+            for y in 0..h {
+                std::ptr::copy_nonoverlapping(self.px[y * w..][..w].as_ptr().cast::<u8>(), to.add(y * row), 4 * w);
+            }
+            surface.unlockWithOptions_seed(IOSurfaceLockOptions(0), std::ptr::null_mut());
+        }
         CATransaction::begin();
         CATransaction::setDisableActions(true); // otherwise every frame would fade into the next
-        unsafe { self.layer.setContents(Some(contents)) };
+        unsafe { self.layer.setContents(Some(surface)) };
         CATransaction::commit();
     }
 
@@ -106,6 +97,7 @@ impl App {
             let (w, h) = (frame.size.width as i32, frame.size.height as i32);
             self.px = Vec::new(); // free the old one first
             self.px = vec![0; (w * h) as usize];
+            self.surfaces = [new_surface(w, h), new_surface(w, h)];
             self.window.setFrame_display(frame, true);
             self.snow.resize(w, h, 1.0);
             self.snow.forget_drawn();
@@ -157,6 +149,17 @@ impl App {
         }
         self.show_choices();
     }
+}
+
+/// Picture memory shared with the part of macOS that draws the screen, so nothing is copied or converted there.
+fn new_surface(w: i32, h: i32) -> Option<Retained<IOSurface>> {
+    let number = |n: i32| NSNumber::new_i32(n);
+    let (w, h, bytes, bgra) = (number(w), number(h), number(4), number(i32::from_be_bytes(*b"BGRA")));
+    let values: [&AnyObject; 4] = [&w, &h, &bytes, &bgra];
+    let keys = unsafe {
+        [IOSurfacePropertyKeyWidth, IOSurfacePropertyKeyHeight, IOSurfacePropertyKeyBytesPerElement, IOSurfacePropertyKeyPixelFormat]
+    };
+    IOSurface::initWithProperties(IOSurface::alloc(), &NSDictionary::from_slices(&keys, &values))
 }
 
 /// About how many icons the Dock shows.
@@ -242,6 +245,7 @@ fn main() {
         items: Vec::new(),
         snow,
         px: Vec::new(),
+        surfaces: [None, None],
         screen: empty,
         paused: false,
         last: Instant::now(),

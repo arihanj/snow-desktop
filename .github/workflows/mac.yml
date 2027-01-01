@@ -40,6 +40,8 @@ jobs:
           A=$(ps -o time= -p $P); sleep 30; B=$(ps -o time= -p $P)
           echo "CPU time $A then $B after 30 s"
           ps -o rss=,%cpu= -p $P
+          sample $P 5 -mayDie 2>/dev/null | sed -n "/Sort by top/,/Binary Images/p" | head -30 || true
+          sample $P 3 2>/dev/null | sed -n "/Call graph/,/Total number/p" | cut -c1-150 | head -70 || true
           footprint $P | head -5 || true
           screencapture -x screen.png || true
           kill $P
